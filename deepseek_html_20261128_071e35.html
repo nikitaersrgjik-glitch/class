@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CHATZONE ADMIN — Расписание</title>
+<style>
+  :root{
+    --bg:#0f172a; --card:#1e293b; --card2:#273449; --text:#e2e8f0;
+    --muted:#94a3b8; --primary:#3b82f6; --primary-dark:#2563eb;
+    --danger:#ef4444; --success:#10b981; --border:#334155;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  body{background:var(--bg);color:var(--text);min-height:100vh}
+  .hidden{display:none!important}
+
+  /* LOGIN */
+  .login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+  .login-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:28px;width:100%;max-width:400px;display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 50px rgba(0,0,0,.4)}
+  .login-card h1{font-size:22px;text-align:center}
+  .login-card p.sub{color:var(--muted);font-size:13px;text-align:center}
+
+  input,textarea,select{
+    width:100%;padding:12px;border:1px solid var(--border);border-radius:10px;
+    background:var(--card2);color:var(--text);font-size:15px;outline:none;
+  }
+  input:focus,textarea:focus,select:focus{border-color:var(--primary)}
+  textarea{min-height:90px;resize:vertical}
+
+  .btn{
+    padding:12px;border:none;border-radius:10px;font-size:15px;cursor:pointer;
+    font-weight:600;background:var(--card2);color:var(--text);transition:.15s;
+  }
+  .btn:hover{filter:brightness(1.15)}
+  .btn:active{transform:scale(.98)}
+  .btn.primary{background:var(--primary);color:#fff}
+  .btn.danger{background:var(--danger);color:#fff}
+  .btn.success{background:var(--success);color:#fff}
+  .btn.small{padding:7px 12px;font-size:13px}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .msg{font-size:14px;color:var(--danger);text-align:center}
+  .msg.ok{color:var(--success)}
+
+  /* LAYOUT */
+  .app{display:none;flex-direction:column;min-height:100vh}
+  .app.show{display:flex}
+  .topbar{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;background:var(--card);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:20;gap:12px;flex-wrap:wrap}
+  .topbar h1{font-size:17px;letter-spacing:.5px}
+  .topbar .who{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--muted)}
+
+  .body{display:flex;flex:1;min-height:0}
+  .sidebar{width:220px;background:var(--card);border-right:1px solid var(--border);padding:14px 10px;display:flex;flex-direction:column;gap:6px;flex-shrink:0}
+  .nav-btn{
+    text-align:left;padding:12px 14px;border:none;border-radius:10px;background:transparent;
+    color:var(--muted);font-size:14px;font-weight:600;cursor:pointer;transition:.15s;
+  }
+  .nav-btn:hover{background:var(--card2);color:var(--text)}
+  .nav-btn.active{background:var(--primary);color:#fff}
+  .content{flex:1;padding:20px;overflow-y:auto;max-height:calc(100vh - 60px)}
+  .page{display:none;flex-direction:column;gap:14px;max-width:900px;margin:0 auto}
+  .page.show{display:flex}
+  h2{font-size:20px;margin-bottom:4px}
+  h3{font-size:15px;color:var(--muted);margin-top:6px}
+
+  .box{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .row>*{flex:1;min-width:140px}
+
+  .item{background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px}
+  .item h4{font-size:14px}
+  .item p{font-size:13px;color:var(--muted)}
+  .item .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+  .list{display:flex;flex-direction:column;gap:10px}
+  .empty{color:var(--muted);font-size:14px;text-align:center;padding:20px}
+
+  .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.3px}
+  .badge.pending{background:#78350f;color:#fbbf24}
+  .badge.approved{background:#064e3b;color:#34d399}
+  .badge.rejected{background:#7f1d1d;color:#fca5a5}
+
+  /* MOBILE */
+  .mobile-nav{display:none}
+  @media(max-width:768px){
+    .sidebar{display:none}
+    .content{padding:14px;max-height:calc(100vh - 120px)}
+    .mobile-nav{
+      display:flex;position:sticky;bottom:0;background:var(--card);
+      border-top:1px solid var(--border);padding:8px;gap:4px;overflow-x:auto;z-index:20;
+    }
+    .mobile-nav .nav-btn{flex:1;text-align:center;font-size:12px;padding:10px 6px;white-space:nowrap}
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= LOGIN ================= -->
+<div id="login" class="login-wrap">
+  <div class="login-card">
+    <h1>🛡️ ADMIN</h1>
+    <p class="sub">Доступ только для администратора</p>
+    <input id="email" type="email" placeholder="Email администратора" autocomplete="username"/>
+    <input id="password" type="password" placeholder="Пароль" autocomplete="current-password"/>
+    <button id="loginBtn" class="btn primary">Войти</button>
+    <p id="loginMsg" class="msg"></p>
+  </div>
+</div>
+
+<!-- ================= APP ================= -->
+<div id="app" class="app">
+  <div class="topbar">
+    <h1>🛡️ CHATZONE ADMIN</h1>
+    <div class="who">
+      <span id="adminEmail"></span>
+      <button id="logoutBtn" class="btn small">Выйти</button>
+    </div>
+  </div>
+
+  <div class="body">
+    <!-- SIDEBAR (desktop) -->
+    <nav class="sidebar">
+      <button class="nav-btn active" data-page="schedule">📅 Расписание</button>
+      <button class="nav-btn" data-page="homework">📝 ДЗ</button>
+      <button class="nav-btn" data-page="requests">📨 Заявки</button>
+      <button class="nav-btn" data-page="promos">🎟️ Промокоды</button>
+      <button class="nav-btn" data-page="users">👥 Пользователи</button>
+      <button class="nav-btn" data-page="stats">📊 Статистика</button>
+    </nav>
+
+    <main class="content">
+
+      <!-- ---------- РАСПИСАНИЕ ---------- -->
+      <section id="page-schedule" class="page show">
+        <h2>📅 Расписание</h2>
+        <div class="box">
+          <h3>Добавить урок</h3>
+          <div class="row">
+            <input id="sClass" placeholder="Класс (9А)"/>
+            <input id="sDay" placeholder="День (Пн)"/>
+          </div>
+          <div class="row">
+            <input id="sSubject" placeholder="Предмет"/>
+            <input id="sTime" placeholder="Время (09:00)"/>
+          </div>
+          <button id="addLessonBtn" class="btn primary">Добавить урок</button>
+        </div>
+        <h3>Все уроки</h3>
+        <div id="scheduleList" class="list"></div>
+      </section>
+
+      <!-- ---------- ДЗ ---------- -->
+      <section id="page-homework" class="page">
+        <h2>📝 Домашнее задание</h2>
+        <div class="box">
+          <h3>Выбрать урок и добавить ДЗ</h3>
+          <select id="hwLesson"></select>
+          <textarea id="hwText" placeholder="Текст домашнего задания"></textarea>
+          <button id="addHwBtn" class="btn primary">Сохранить ДЗ</button>
+        </div>
+      </section>
+
+      <!-- ---------- ЗАЯВКИ ---------- -->
+      <section id="page-requests" class="page">
+        <h2>📨 Заявки</h2>
+        <div class="row">
+          <select id="reqFilter">
+            <option value="all">Все</option>
+            <option value="pending">Ожидают</option>
+            <option value="approved">Одобрены</option>
+            <option value="rejected">Отклонены</option>
+          </select>
+        </div>
+        <div id="requestsList" class="list"></div>
+      </section>
+
+      <!-- ---------- ПРОМОКОДЫ ---------- -->
+      <section id="page-promos" class="page">
+        <h2>🎟️ Промокоды</h2>
+        <div class="box">
+          <h3>Создать промокод</h3>
+          <div class="row">
+            <input id="promoCode" placeholder="Код (HELLO100)"/>
+            <input id="promoAmount" type="number" placeholder="Монеты"/>
+            <input id="promoLimit" type="number" placeholder="Лимит активаций"/>
+          </div>
+          <button id="createPromoBtn" class="btn primary">Создать</button>
+        </div>
+        <h3>Все промокоды</h3>
+        <div id="promoList" class="list"></div>
+      </section>
+
+      <!-- ---------- ПОЛЬЗОВАТЕЛИ ---------- -->
+      <section id="page-users" class="page">
+        <h2>👥 Пользователи</h2>
+        <input id="userSearch" placeholder="Поиск по email или имени..."/>
+        <div id="usersList" class="list"></div>
+      </section>
+
+      <!-- ---------- СТАТИСТИКА ---------- -->
+      <section id="page-stats" class="page">
+        <h2>📊 Статистика</h2>
+        <div class="row">
+          <div class="box"><h3>Пользователей</h3><h2 id="stUsers">0</h2></div>
+          <div class="box"><h3>Уроков</h3><h2 id="stLessons">0</h2></div>
+          <div class="box"><h3>Заявок</h3><h2 id="stRequests">0</h2></div>
+          <div class="box"><h3>Промокодов</h3><h2 id="stPromos">0</h2></div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- MOBILE NAV -->
+  <nav class="mobile-nav">
+    <button class="nav-btn active" data-page="schedule">📅</button>
+    <button class="nav-btn" data-page="homework">📝</button>
+    <button class="nav-btn" data-page="requests">📨</button>
+    <button class="nav-btn" data-page="promos">🎟️</button>
+    <button class="nav-btn" data-page="users">👥</button>
+    <button class="nav-btn" data-page="stats">📊</button>
+  </nav>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import {
+  getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import {
+  getDatabase, ref, push, set, get, update, remove, onValue
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+// ================= CONFIG =================
+const firebaseConfig = {
+  apiKey: "AIzaSyAyzXUbPvnS-4_9Zm8k7mQRQctKwqySUc4",
+  authDomain: "bank-ed55d.firebaseapp.com",
+  databaseURL: "https://bank-ed55d-default-rtdb.firebaseio.com",
+  projectId: "bank-ed55d",
+  storageBucket: "bank-ed55d.firebasestorage.app",
+  messagingSenderId: "1014013360833",
+  appId: "1:1014013360833:web:660b0ea7f1d304268ab240"
+};
+
+// ⚠️ ЗАМЕНИ НА СВОЙ EMAIL АДМИНА
+const ADMIN_EMAIL = "admin@example.com";
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getDatabase(app);
+const $ = (id) => document.getElementById(id);
+
+// ================= LOGIN =================
+$("loginBtn").onclick = async () => {
+  const email = $("email").value.trim();
+  const password = $("password").value;
+  $("loginMsg").textContent = "";
+  if (!email || !password) return ($("loginMsg").textContent = "Заполни все поля");
+  try {
+    await signInWithEmailAndPassword(auth, email, password);
+  } catch (e) {
+    $("loginMsg").textContent = "Ошибка: " + e.message;
+  }
+};
+
+$("logoutBtn").onclick = () => signOut(auth);
+
+onAuthStateChanged(auth, async (user) => {
+  if (!user) {
+    $("login").classList.remove("hidden");
+    $("app").classList.remove("show");
+    return;
+  }
+  // ❗ ПРОВЕРКА АДМИНА
+  if (user.email !== ADMIN_EMAIL) {
+    await signOut(auth);
+    $("loginMsg").textContent = "Доступ запрещён. Это не админ-аккаунт.";
+    return;
+  }
+  $("login").classList.add("hidden");
+  $("app").classList.add("show");
+  $("adminEmail").textContent = user.email;
+  initAll();
+});
+
+// ================= NAV =================
+document.querySelectorAll(".nav-btn[data-page]").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll(".nav-btn[data-page]").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".page").forEach(p => p.classList.remove("show"));
+    document.querySelectorAll(`.nav-btn[data-page="${btn.dataset.page}"]`).forEach(b => b.classList.add("active"));
+    $("page-" + btn.dataset.page).classList.add("show");
+  };
+});
+
+// ================= INIT =================
+let allLessons = {};
+let allUsers = [];
+let allRequests = {};
+
+function initAll() {
+  // РАСПИСАНИЕ
+  onValue(ref(db, "schedule"), (snap) => {
+    allLessons = snap.val() || {};
+    renderSchedule();
+    renderHomeworkSelect();
+    $("stLessons").textContent = Object.keys(allLessons).length;
+  });
+
+  // ЗАЯВКИ
+  onValue(ref(db, "requests"), (snap) => {
+    allRequests = snap.val() || {};
+    renderRequests();
+    $("stRequests").textContent = Object.keys(allRequests).length;
+  });
+
+  // ПРОМОКОДЫ
+  onValue(ref(db, "promos"), (snap) => {
+    renderPromos(snap.val() || {});
+    $("stPromos").textContent = Object.keys(snap.val() || {}).length;
+  });
+
+  // ПОЛЬЗОВАТЕЛИ
+  onValue(ref(db, "users"), (snap) => {
+    const val = snap.val() || {};
+    allUsers = Object.entries(val).map(([uid, u]) => ({ uid, ...u }));
+    renderUsers();
+    $("stUsers").textContent = allUsers.length;
+  });
+}
+
+// ================= РАСПИСАНИЕ =================
+function renderSchedule() {
+  const box = $("scheduleList");
+  const entries = Object.entries(allLessons)
+    .sort((a,b) => (a[1].day||"").localeCompare(b[1].day||"") || (a[1].time||"").localeCompare(b[1].time||""));
+  if (!entries.length) { box.innerHTML = '<div class="empty">Нет уроков</div>'; return; }
+  box.innerHTML = "";
+  entries.forEach(([id, l]) => {
+    const div = document.createElement("div");
+    div.className = "item";
+    div.innerHTML = `<h4>${l.subject} — ${l.time}</h4>
+      <p>Класс: ${l.className} | День: ${l.day}</p>
+      <p>ДЗ: ${l.homework || "—"}</p>`;
+    const actions = document.createElement("div");
+    actions.className = "actions";
+    const edit = document.createElement("button");
+    edit.className = "btn small";
+    edit.textContent = "✏️ Изменить";
+    edit.onclick = () => editLesson(id, l);
+    const del = document.createElement("button");
+    del.className = "btn small danger";
+    del.textContent = "🗑 Удалить";
+    del.onclick = async () => {
+      if (confirm(`Удалить урок ${l.subject}?`)) await remove(ref(db, "schedule/" + id));
+    };
+    actions.append(edit, del);
+    div.appendChild(actions);
+    box.appendChild(div);
+  });
+}
+
+$("addLessonBtn").onclick = async () => {
+  const className = $("sClass").value.trim();
+  const day = $("sDay").value.trim();
+  const subject = $("sSubject").value.trim();
+  const time = $("sTime").value.trim();
+  if (!className || !day || !subject || !time) return alert("Заполни все поля");
+  await push(ref(db, "schedule"), { className, day, subject, time, homework: "" });
+  $("sClass").value = $("sDay").value = $("sSubject").value = $("sTime").value = "";
+};
+
+async function editLesson(id, l) {
+  const className = prompt("Класс:", l.className);
+  if (className === null) return;
+  const day = prompt("День:", l.day);
+  if (day === null) return;
+  const subject = prompt("Предмет:", l.subject);
+  if (subject === null) return;
+  const time = prompt("Время:", l.time);
+  if (time === null) return;
+  await update(ref(db, "schedule/" + id), { className, day, subject, time });
+}
+
+// ================= ДЗ =================
+function renderHomeworkSelect() {
+  const sel = $("hwLesson");
+  const current = sel.value;
+  sel.innerHTML = '<option value="">— выбери урок —</option>';
+  Object.entries(allLessons).forEach(([id, l]) => {
+    const opt = document.createElement("option");
+    opt.value = id;
+    opt.textContent = `${l.subject} (${l.className}, ${l.day} ${l.time})`;
+    sel.appendChild(opt);
+  });
+  if (current) sel.value = current;
+}
+
+$("addHwBtn").onclick = async () => {
+  const id = $("hwLesson").value;
+  const text = $("hwText").value.trim();
+  if (!id || !text) return alert("Выбери урок и напиши ДЗ");
+  await update(ref(db, "schedule/" + id), { homework: text });
+  $("hwText").value = "";
+  alert("✅ ДЗ сохранено");
+};
+
+// ================= ЗАЯВКИ =================
+$("reqFilter").onchange = renderRequests;
+
+function renderRequests() {
+  const box = $("requestsList");
+  const filter = $("reqFilter").value;
+  let entries = Object.entries(allRequests);
+  if (filter !== "all") entries = entries.filter(([, r]) => r.status === filter);
+  entries.sort((a,b) => (b[1].createdAt||0) - (a[1].createdAt||0));
+
+  if (!entries.length) { box.innerHTML = '<div class="empty">Заявок нет</div>'; return; }
+  box.innerHTML = "";
+  entries.forEach(([id, r]) => {
+    const div = document.createElement("div");
+    div.className = "item";
+    const date = r.createdAt ? new Date(r.createdAt).toLocaleString("ru-RU") : "—";
+    div.innerHTML = `<h4>${r.title || "Без названия"}</h4>
+      <p>${r.email || ""} · ${date}</p>
+      <p><span class="badge ${r.status}">${r.status}</span></p>`;
+    const actions = document.createElement("div");
+    actions.className = "actions";
+    if (r.status === "pending") {
+      const ok = document.createElement("button");
+      ok.className = "btn small success";
+      ok.textContent = "✅ Одобрить";
+      ok.onclick = () => update(ref(db, "requests/" + id), { status: "approved" });
+      const no = document.createElement("button");
+      no.className = "btn small danger";
+      no.textContent = "❌ Отклонить";
+      no.onclick = () => update(ref(db, "requests/" + id), { status: "rejected" });
+      actions.append(ok, no);
+    }
+    const del = document.createElement("button");
+    del.className = "btn small";
+    del.textContent = "🗑 Удалить";
+    del.onclick = async () => {
+      if (confirm("Удалить заявку?")) await remove(ref(db, "requests/" + id));
+    };
+    actions.appendChild(del);
+    div.appendChild(actions);
+    box.appendChild(div);
+  });
+}
+
+// ================= ПРОМОКОДЫ =================
+function renderPromos(promos) {
+  const box = $("promoList");
+  const entries = Object.entries(promos);
+  if (!entries.length) { box.innerHTML = '<div class="empty">Промокодов нет</div>'; return; }
+  box.innerHTML = "";
+  entries.forEach(([code, p]) => {
+    const div = document.createElement("div");
+    div.className = "item";
+    div.innerHTML = `<h4>🎟️ ${code}</h4>
+      <p>${p.amount} 🪙 · Использовано: ${p.used || 0}/${p.limit}</p>`;
+    const del = document.createElement("button");
+    del.className = "btn small danger";
+    del.textContent = "🗑 Удалить";
+    del.onclick = async () => {
+      if (confirm(`Удалить промокод ${code}?`)) await remove(ref(db, "promos/" + code));
+    };
+    div.appendChild(del);
+    box.appendChild(div);
+  });
+}
+
+$("createPromoBtn").onclick = async () => {
+  const code = $("promoCode").value.trim().toUpperCase();
+  const amount = Number($("promoAmount").value);
+  const limit = Number($("promoLimit").value) || 1;
+  if (!code || !amount) return alert("Заполни код и сумму");
+  const snap = await get(ref(db, "promos/" + code));
+  if (snap.exists()) return alert("Такой код уже существует");
+  await set(ref(db, "promos/" + code), { amount, limit, used: 0, usedBy: {} });
+  $("promoCode").value = $("promoAmount").value = $("promoLimit").value = "";
+  alert("✅ Промокод создан");
+};
+
+// ================= ПОЛЬЗОВАТЕЛИ =================
+$("userSearch").oninput = renderUsers;
+
+function renderUsers() {
+  const box = $("usersList");
+  const q = $("userSearch").value.trim().toLowerCase();
+  let list = allUsers;
+  if (q) list = list.filter(u =>
+    (u.email || "").toLowerCase().includes(q) || (u.name || "").toLowerCase().includes(q)
+  );
+  if (!list.length) { box.innerHTML = '<div class="empty">Пользователей нет</div>'; return; }
+  box.innerHTML = "";
+  list.forEach(u => {
+    const div = document.createElement("div");
+    div.className = "item";
+    div.innerHTML = `<h4>${u.name || "Без имени"} ${u.verified ? "✅" : ""}</h4>
+      <p>${u.email}</p>
+      <p>🪙 ${u.coins || 0} · UID: ${u.uid}</p>`;
+    const actions = document.createElement("div");
+    actions.className = "actions";
+
+    const coinsBtn = document.createElement("button");
+    coinsBtn.className = "btn small";
+    coinsBtn.textContent = "🪙 Монеты";
+    coinsBtn.onclick = async () => {
+      const v = prompt("Новое количество монет:", u.coins || 0);
+      if (v === null) return;
+      const n = Number(v);
+      if (isNaN(n) || n < 0) return alert("Некорректное число");
+      await update(ref(db, "users/" + u.uid), { coins: n });
+    };
+
+    const verifyBtn = document.createElement("button");
+    verifyBtn.className = "btn small " + (u.verified ? "danger" : "success");
+    verifyBtn.textContent = u.verified ? "Снять верификацию" : "Выдать верификацию";
+    verifyBtn.onclick = () => update(ref(db, "users/" + u.uid), { verified: !u.verified });
+
+    const blockBtn = document.createElement("button");
+    blockBtn.className = "btn small " + (u.blocked ? "success" : "danger");
+    blockBtn.textContent = u.blocked ? "Разблокировать" : "Заблокировать";
+    blockBtn.onclick = () => update(ref(db, "users/" + u.uid), { blocked: !u.blocked });
+
+    actions.append(coinsBtn, verifyBtn, blockBtn);
+    div.appendChild(actions);
+    box.appendChild(div);
+  });
+}
+</script>
+</body>
+</html>
